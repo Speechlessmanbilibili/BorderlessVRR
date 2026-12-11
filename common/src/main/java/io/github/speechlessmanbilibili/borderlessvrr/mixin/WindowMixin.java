@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+package io.github.speechlessmanbilibili.borderlessvrr.mixin;
+
+import com.mojang.blaze3d.platform.Window;
+import io.github.speechlessmanbilibili.borderlessvrr.BorderlessVrrConfig;
+import io.github.speechlessmanbilibili.borderlessvrr.BorderlessVrrConstants;
+import net.minecraft.util.Util;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * 移除 MC 26.3 在 Windows 非独占无边框全屏下故意增加的 +1 像素宽度填充（BORDERLESS_FULLSCREEN_PADDING = 1），
+ * 使窗口严格贴合显示器原生分辨率，从而在配合 DXGI Flip Model 交换链或 Vulkan 时正常启用 Independent Flip 与 G-Sync、FreeSync 等 VRR。
+ */
+@Mixin(Window.class)
+public abstract class WindowMixin {
+    @Unique
+    private static final AtomicBoolean BORDERLESSVRR$LOGGED = new AtomicBoolean(false);
+
+    /**
+     * SDL_BORDERLESS 模式：仅在 Windows 上旁路原版 +1 像素窗口绕路，
+     * 交由原版 Window 已实现的 SDL3 桌面无边框全屏（SDL_SetWindowFullscreenMode(null) + SDL_SetWindowFullscreen(true)）执行。
+     */
+    @Inject(method = "useBorderlessFullscreenWindow", at = @At("HEAD"), cancellable = true)
+    private void borderlessvrr$preferNativeSdlBorderless(CallbackInfoReturnable<Boolean> cir) {
+        if (Util.getPlatform() != Util.OS.WINDOWS) {
+            return;
+        }
+        if (BorderlessVrrConfig.get().isSdlBorderlessActive()) {
+            if (BORDERLESSVRR$LOGGED.compareAndSet(false, true)) {
+                BorderlessVrrConstants.LOGGER.info(
+                        "已启用原生 SDL3 精确分辨率无边框全屏（模式：{}，零 +1 像素填充）",
+                        BorderlessVrrConfig.MODE_SDL_BORDERLESS
+                );
+            }
+            cir.setReturnValue(false);
+        }
+    }
+
+    /**
+     * EXACT_WINDOW 备选模式：保留原版无边框窗口设置，仅剥离传入 setWindowSizeAndPosition 的 +1 像素宽度填充。
+     */
+    @ModifyArg(
+            method = "applyBorderlessFullscreenWindow",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/blaze3d/platform/Window;setWindowSizeAndPosition(IIII)Z"
+            ),
+            index = 2
+    )
+    private int borderlessvrr$stripWidthPadding(int paddedWidth) {
+        if (Util.getPlatform() != Util.OS.WINDOWS) {
+            return paddedWidth;
+        }
+        if (BorderlessVrrConfig.get().isExactWindowActive()) {
+            if (BORDERLESSVRR$LOGGED.compareAndSet(false, true)) {
+                BorderlessVrrConstants.LOGGER.info(
+                        "已移除 Windows 无边框窗口的 +1 像素宽度填充（模式：{}）",
+                        BorderlessVrrConfig.MODE_EXACT_WINDOW
+                );
+            }
+            return Math.max(1, paddedWidth - 1);
+        }
+        return paddedWidth;
+    }
+
+    /**
+     * EXACT_WINDOW 备选模式：同步将帧缓冲宽度扣减量归零，避免真实帧缓冲被少算 1 像素。
+     */
+    @Inject(method = "framebufferWidthPadding", at = @At("HEAD"), cancellable = true)
+    private void borderlessvrr$zeroFramebufferWidthPadding(CallbackInfoReturnable<Integer> cir) {
+        if (Util.getPlatform() != Util.OS.WINDOWS) {
+            return;
+        }
+        if (BorderlessVrrConfig.get().isExactWindowActive()) {
+            cir.setReturnValue(0);
+        }
+    }
+}

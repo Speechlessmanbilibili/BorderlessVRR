@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "移除Minecraft 26.3在Windows无边框全屏下强加的+1像素宽度填充，配合DXGI交换链或Vulkan启用无边框G-Sync与FreeSync可变刷新率。",
+  "authors": [
+    "${mod_author}"
+  ],
+  "license": "${mod_license}",
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": [
+      "io.github.speechlessmanbilibili.borderlessvrr.fabric.BorderlessVrrFabricPreLaunch"
+    ]
+  },
+  "mixins": [
+    "${mod_id}.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~26.3",
+    "java": ">=25"
+  }
+}
