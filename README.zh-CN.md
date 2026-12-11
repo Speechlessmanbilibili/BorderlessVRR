@@ -6,6 +6,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Speechlessmanbilibili/BorderlessVRR/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Speechlessmanbilibili/BorderlessVRR/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Speechlessmanbilibili/BorderlessVRR?style=flat-square&color=3fb950)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
+[![Status](https://img.shields.io/badge/Status-Archived-lightgrey?style=flat-square)](https://github.com/Speechlessmanbilibili/BorderlessVRR)
 [![License](https://img.shields.io/github/license/Speechlessmanbilibili/BorderlessVRR?style=flat-square&color=2f81f7)](LICENSE)
 [![Minecraft](https://img.shields.io/badge/Minecraft-26.3-orange?style=flat-square)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
 [![Loaders](https://img.shields.io/badge/Loaders-Fabric%20%7C%20NeoForge-blueviolet?style=flat-square)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
@@ -15,6 +16,13 @@
 </div>
 
 ---
+
+> [!WARNING]
+> **本仓库已归档，不再维护。**
+>
+> 经 Windows 11 与 NVIDIA OpenGL 环境实机测试（即便已开启“优先在 DXGI 交换链上分层”），移除 Mojang 为 Windows 非独占无边框设置的 `+1` 像素宽度填充后，精确分辨率的 OpenGL 窗口仍会被系统与显卡驱动直接提升为与独占全屏等同的接管状态：**切屏同样黑屏，且依然无法兼容 Windows 系统输入法候选框**。
+>
+> 在 OpenGL 后端下，该方案的实际体验几乎完全等同于原版自带的**独占全屏**，既未保住无边框瞬时切屏与系统输入法优势，也反向印证了 Mojang 原版 `BORDERLESS_FULLSCREEN_PADDING = 1` 绕路的必要性。若在 Windows OpenGL 下需要 G-Sync 或 FreeSync，建议直接使用原版**独占全屏**（按需配合 IMBlocker 等模组的游戏内自绘候选框）。本仓库现转为只读归档，仅作技术验证留档。
 
 **BorderlessVRR** 是一款基于 LGPL-3.0-or-later 协议开源的超轻量 Minecraft 26.3 Mixin 模组，用于移除原版在 Windows 非独占无边框全屏下故意增加的 `+1` 像素宽度填充（`BORDERLESS_FULLSCREEN_PADDING = 1`），让无边框全屏配合 DXGI Flip Model 交换链或 Vulkan 正常进入 **Independent Flip**，从而启用 G-Sync、FreeSync 等可变刷新率技术。
 
@@ -52,7 +60,7 @@
 2. 保持**监视器技术**为 `G-SYNC Compatible` 或 `G-SYNC`（G-SYNC 开关维持**仅全屏模式**即可，精确分辨率 DXGI Flip Model 会进入 Independent Flip 正常触发 G-SYNC，无需开启容易拖低非游戏软件刷新率的“窗口和全屏模式”）；
 3. 在 Minecraft **视频设置**中开启**全屏**并关闭**独占全屏**。
 
-此时 OpenGL 画面会经由现代 DXGI Flip Model 交换链输出，可同时获得精确原生分辨率无边框、真 G-Sync、低延迟、瞬时切屏与正常的 Windows 11 中文输入法候选框。
+按上述设置可让 OpenGL 通过 DXGI Flip Model 交换链输出；但如上方归档说明所述，在 Windows 11 OpenGL 实机测试中，精确分辨率无边框仍会触发切屏黑屏且遮挡系统输入法候选框，整体表现与原版自带独占全屏无异。
 
 ### 兼容性与排障说明
 

@@ -6,6 +6,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Speechlessmanbilibili/BorderlessVRR/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Speechlessmanbilibili/BorderlessVRR/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Speechlessmanbilibili/BorderlessVRR?style=flat-square&color=3fb950)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
+[![Status](https://img.shields.io/badge/Status-Archived-lightgrey?style=flat-square)](https://github.com/Speechlessmanbilibili/BorderlessVRR)
 [![License](https://img.shields.io/github/license/Speechlessmanbilibili/BorderlessVRR?style=flat-square&color=2f81f7)](LICENSE)
 [![Minecraft](https://img.shields.io/badge/Minecraft-26.3-orange?style=flat-square)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
 [![Loaders](https://img.shields.io/badge/Loaders-Fabric%20%7C%20NeoForge-blueviolet?style=flat-square)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
@@ -15,6 +16,13 @@
 </div>
 
 ---
+
+> [!WARNING]
+> **This repository is archived and no longer maintained.**
+>
+> Real-world testing on Windows 11 with NVIDIA OpenGL (including with *Prefer layered on DXGI Swapchain* enabled) showed that removing Mojang's `+1` pixel borderless width padding causes Windows and the GPU driver to promote the exact-resolution OpenGL window into exclusive-fullscreen-equivalent behavior: **Alt-Tab triggers a mode-switch black screen, and the Windows system IME candidate window is still occluded**.
+>
+> In practice, this offers no advantage over Minecraft's built-in **Exclusive Fullscreen** on OpenGL while forfeiting the instant Alt-Tab and IME compatibility that Mojang's `BORDERLESS_FULLSCREEN_PADDING = 1` workaround was designed to preserve. If you need G-Sync or FreeSync on Windows OpenGL, use vanilla **Exclusive Fullscreen** (optionally paired with an in-game IME renderer such as IMBlocker) instead. This repository is kept read-only for technical reference.
 
 **BorderlessVRR** is an ultra-lightweight, LGPL-3.0-or-later Mixin mod for Minecraft 26.3 that removes Mojang's Windows-only `+1` pixel width padding (`BORDERLESS_FULLSCREEN_PADDING = 1`) in non-exclusive borderless fullscreen, restoring native monitor resolution so DXGI Flip Model and Vulkan can enter **Independent Flip** with working G-Sync, FreeSync, and VRR.
 
@@ -52,7 +60,7 @@ In **NVIDIA App** or **NVIDIA Control Panel**, configure the profile for the `ja
 2. Keep **Monitor Technology** set to `G-SYNC Compatible` or `G-SYNC` (G-SYNC can remain on **Fullscreen mode only**; an exact-resolution DXGI Flip Model swapchain enters Independent Flip and activates G-SYNC without enabling "Windowed and Fullscreen mode", avoiding refresh-rate drops in desktop apps).
 3. In Minecraft **Video Settings**, turn **Fullscreen** ON and **Exclusive Fullscreen** OFF.
 
-With this setup, OpenGL presents through a modern DXGI Flip Model swapchain, combining exact-resolution borderless fullscreen, active G-Sync, low latency, instant Alt-Tab, and working Windows 11 CJK IME candidate windows.
+With this setup, OpenGL presents through a modern DXGI Flip Model swapchain. However, as noted in the archival notice above, real-world Windows 11 OpenGL testing showed that exact-resolution fullscreen still triggers Alt-Tab black screens and hides Windows system IME candidate windows, behaving practically identically to built-in Exclusive Fullscreen.
 
 ### Compatibility Notes
 
