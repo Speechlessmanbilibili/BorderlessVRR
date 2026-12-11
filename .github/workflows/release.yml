@@ -1,0 +1,164 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Target release tag (e.g. v1.0.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: Verify Version, Test & Build
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Resolve release tag and verify version consistency
+        id: resolve
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+              echo "Invalid release tag format: $TAG (expected vX.Y.Z)" >&2
+              exit 1
+            fi
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          EXPECTED_VER="${TAG#v}"
+          PROPS_VER=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
+          if [ "$PROPS_VER" != "$EXPECTED_VER" ]; then
+            echo "Version mismatch in gradle.properties: expected $EXPECTED_VER, got $PROPS_VER" >&2
+            exit 1
+          fi
+          CONST_VER=$(sed -nE 's/.*MOD_VERSION[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' common/src/main/java/io/github/speechlessmanbilibili/borderlessvrr/BorderlessVrrConstants.java | head -n1 | tr -d '\r')
+          if [ "$CONST_VER" != "$EXPECTED_VER" ]; then
+            echo "Version mismatch in BorderlessVrrConstants.java: expected $EXPECTED_VER, got $CONST_VER" >&2
+            exit 1
+          fi
+          echo "gradle.properties and BorderlessVrrConstants match release tag ${TAG} (${EXPECTED_VER})."
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run unit tests and build release JARs
+        run: ./gradlew :common:test :neoforge:build :fabric:build --no-daemon --stacktrace
+
+      - name: Stage and verify release JARs
+        shell: bash
+        run: |
+          mkdir -p dist-release
+          shopt -s nullglob
+          for jar in neoforge/build/libs/borderlessvrr-*.jar fabric/build/libs/borderlessvrr-*.jar; do
+            case "$jar" in
+              *-sources.jar|*-dev.jar|*-dev-shadow.jar) continue ;;
+            esac
+            if ! jar tf "$jar" | grep -Fx 'META-INF/LICENSE' >/dev/null; then
+              echo "Missing META-INF/LICENSE in $jar" >&2
+              exit 1
+            fi
+            cp "$jar" dist-release/
+          done
+          ls -lh dist-release/
+          COUNT=$(find dist-release -maxdepth 1 -name '*.jar' | wc -l)
+          if [ "$COUNT" -ne 2 ]; then
+            echo "Expected 2 release JARs (neoforge + fabric), found $COUNT" >&2
+            exit 1
+          fi
+
+      - name: Upload release JARs
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-26.3
+          path: dist-release/*.jar
+          retention-days: 1
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download release JARs
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Attest build provenance for release JARs
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: 'release-assets/*.jar'
+
+      - name: Verify asset count and compute SHA-256 checksums
+        shell: bash
+        run: |
+          cd release-assets
+          COUNT=$(find . -maxdepth 1 -name '*.jar' | wc -l)
+          if [ "$COUNT" -ne 2 ]; then
+            echo "Expected 2 release JARs in total, found $COUNT" >&2
+            ls -la
+            exit 1
+          fi
+          sha256sum borderlessvrr-*.jar | sort -k2 > SHA256SUMS.txt
+          {
+            echo "## BorderlessVRR ${{ needs.build-and-verify.outputs.release_tag }}"
+            echo ""
+            echo "### Verification"
+            echo ""
+            echo "Verify any official JAR against GitHub Build Provenance Attestation:"
+            echo ""
+            echo '```bash'
+            echo 'gh attestation verify borderlessvrr-*.jar --repo Speechlessmanbilibili/BorderlessVRR'
+            echo '```'
+            echo ""
+            echo "### SHA-256 Checksums"
+            echo ""
+            echo "| File | SHA-256 |"
+            echo "| --- | --- |"
+            while read -r hash file; do
+              echo "| \`${file}\` | \`${hash}\` |"
+            done < SHA256SUMS.txt
+          } > ../release-notes.md
+          cat ../release-notes.md
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build-and-verify.outputs.release_tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GH_REPO" release-assets/*.jar release-assets/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --repo "$GH_REPO" --title "BorderlessVRR ${TAG}" --notes-file release-notes.md
+          else
+            gh release create "$TAG" --repo "$GH_REPO" \
+              release-assets/*.jar release-assets/SHA256SUMS.txt \
+              --title "BorderlessVRR ${TAG}" \
+              --notes-file release-notes.md \
+              --generate-notes
+          fi
