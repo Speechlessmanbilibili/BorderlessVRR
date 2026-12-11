@@ -1,35 +1,76 @@
+<div align="center">
+
 # BorderlessVRR
 
-面向 Minecraft 26.3（NeoForge 与 Fabric 双端，纯客户端，零前置依赖）的超轻量 Mixin 模组，用于移除原版在 Windows 非独占无边框全屏下故意增加的 `+1` 像素宽度填充，使无边框全屏配合 DXGI Flip Model 交换链或 Vulkan 正常启用 G-Sync、FreeSync 等 VRR 技术。
+**Enable true G-Sync, FreeSync, and Independent Flip in Minecraft 26.3 borderless fullscreen on Windows.**
 
-## 技术原理
+[![CI](https://img.shields.io/github/actions/workflow/status/Speechlessmanbilibili/BorderlessVRR/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Speechlessmanbilibili/BorderlessVRR/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Speechlessmanbilibili/BorderlessVRR?style=flat-square&color=3fb950)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
+[![License](https://img.shields.io/github/license/Speechlessmanbilibili/BorderlessVRR?style=flat-square&color=2f81f7)](LICENSE)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.3-orange?style=flat-square)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
+[![Loaders](https://img.shields.io/badge/Loaders-Fabric%20%7C%20NeoForge-blueviolet?style=flat-square)](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases)
 
-在 Minecraft 26.3 的 `com.mojang.blaze3d.platform.Window` 中，Mojang 为了规避传统 Windows OpenGL 全屏直通导致东亚输入法候选框无法显示的问题，针对 Windows 非独占全屏硬编码了 `BORDERLESS_FULLSCREEN_PADDING = 1`：
+**English** | [简体中文](README.zh-CN.md)
 
-- 当系统为 Windows 且“独占全屏（`options.exclusiveFullscreen`）”关闭时，`useBorderlessFullscreenWindow()` 返回 `true`，转而调用 `applyBorderlessFullscreenWindow()` 将窗口尺寸设为 `(bounds.w() + 1, bounds.h())`（例如 4K 显示器被拉成 `3841×2160`）。
-- 窗口宽度多出 1 像素后，Windows DWM 与显卡驱动将拒绝将其提升至 Independent Flip 直通翻转，强制走桌面合成输出，导致无边框模式下的 G-Sync、FreeSync 失效并增加合成延迟。
+</div>
 
-**BorderlessVRR** 通过极简 `WindowMixin` 在 Windows 非独占全屏路径上跳过该 `+1` 像素绕路，交回 MC 26.3 原生已实现的 SDL3 桌面无边框全屏路径（精确原生分辨率、零宽度填充），OpenGL 与 Vulkan 双渲染后端均直接兼容。
+---
 
-## 推荐搭配（NVIDIA 显卡）
+**BorderlessVRR** is an ultra-lightweight, LGPL-3.0-or-later Mixin mod for Minecraft 26.3 that removes Mojang's Windows-only `+1` pixel width padding (`BORDERLESS_FULLSCREEN_PADDING = 1`) in non-exclusive borderless fullscreen, restoring native monitor resolution so DXGI Flip Model and Vulkan can enter **Independent Flip** with working G-Sync, FreeSync, and VRR.
 
-在 **NVIDIA App** 或 **NVIDIA 控制面板** 中，针对 Minecraft 实际使用的 `javaw.exe`（或全局设置）：
+- **Zero required third-party dependencies** on both NeoForge and Fabric 26.3.
+- **Pure client-side & multiplayer friendly**: works on singleplayer, vanilla servers, and any modded multiplayer server with no server-side installation required.
+- **OpenGL & Vulkan ready, Windows-targeted**: compatible with both RenderPearl OpenGL (via DXGI Flip Model) and Vulkan backends, and completely inactive on macOS and Linux.
 
-1. 将 **Vulkan/OpenGL 现行方法** 设为**优先在 DXGI 交换链上分层**；
-2. 保持**监视器技术**为 `G-SYNC Compatible` 或 `G-SYNC`（G-SYNC 开关维持**仅全屏模式**即可，精确分辨率 DXGI Flip Model 会进入 Independent Flip 正常触发 G-SYNC，无需开启容易拖低非游戏软件刷新率的“窗口和全屏模式”）；
-3. 在 Minecraft 视频设置中开启**全屏**并关闭**独占全屏**。
+## Supported Versions & Downloads
 
-此时 OpenGL 画面会经由现代 DXGI Flip Model 交换链输出，可同时获得精确原生分辨率无边框、真 G-Sync、低延迟、瞬时切屏与正常的 Windows 11 中文输入法候选框。
+Download prebuilt JARs from the [GitHub Releases](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases) page:
 
-## 使用注意事项
+| Minecraft Version | Loaders | Java Requirement | Notes |
+| --- | --- | --- | --- |
+| 26.3 | Fabric, NeoForge | Java 25+ | Pure client-side, zero required dependencies |
 
-- **纯客户端模组**：仅在客户端生效，无需服务端安装，可正常直连原版或任意模组多人服务器。
-- **传统 OpenGL 兼容说明**：若使用未开启 DXGI 交换链分层的传统 OpenGL 驱动（含部分 AMD 或 Intel OpenGL 环境），移除 `+1` 像素填充后可能重新出现原版意图规避的输入法候选框被遮挡或切屏短暂黑屏现象；此时可优先尝试切换到 Vulkan 渲染后端、启用 `EXACT_WINDOW` 备选模式，或在配置文件中将 `enabled` 设为 `false` 还原原版行为。
-- **配置生效时机**：修改 `config/borderlessvrr.json` 后需重启游戏生效。
+## Why & How It Works
 
-## 配置文件（`config/borderlessvrr.json`）
+In Minecraft 26.3 (`com.mojang.blaze3d.platform.Window`), Mojang intentionally adds `BORDERLESS_FULLSCREEN_PADDING = 1` to the window width on Windows when **Fullscreen** is enabled and **Exclusive Fullscreen** (`options.exclusiveFullscreen`) is disabled, working around legacy Windows OpenGL fullscreen hiding East Asian IME candidate windows:
 
-首次启动自动生成，无需任何额外配置库：
+- `useBorderlessFullscreenWindow()` returns `true` on Windows non-exclusive fullscreen, delegating to `applyBorderlessFullscreenWindow()`, which resizes the borderless window to `(bounds.w() + 1, bounds.h())` (for example, `3841×2160` on a 4K display).
+- Because the window exceeds native display bounds by 1 pixel, Windows DWM and GPU drivers refuse to promote it to **Independent Flip**, forcing desktop composition, breaking borderless G-Sync / FreeSync, and adding presentation latency.
+
+**BorderlessVRR** uses a minimal `WindowMixin` on Windows non-exclusive fullscreen to bypass that `+1` pixel workaround:
+
+- **`SDL_BORDERLESS` (default)**: returns `false` from `useBorderlessFullscreenWindow()` when vanilla would take the padded path, letting MC 26.3 use its own native SDL3 borderless desktop fullscreen (`SDL_SetWindowFullscreenMode(null)` + `SDL_SetWindowFullscreen(true)`) at exact native resolution.
+- **`EXACT_WINDOW` (fallback)**: keeps vanilla's borderless window path while stripping the `+1` width argument passed to `setWindowSizeAndPosition` and zeroing `framebufferWidthPadding()`.
+
+## Recommended Setup & Notes
+
+### NVIDIA GPUs (OpenGL via DXGI Flip Model)
+
+In **NVIDIA App** or **NVIDIA Control Panel**, configure the profile for the `javaw.exe` used by Minecraft (or globally):
+
+1. Set **Vulkan/OpenGL present method** to **Prefer layered on DXGI Swapchain**.
+2. Keep **Monitor Technology** set to `G-SYNC Compatible` or `G-SYNC` (G-SYNC can remain on **Fullscreen mode only**; an exact-resolution DXGI Flip Model swapchain enters Independent Flip and activates G-SYNC without enabling "Windowed and Fullscreen mode", avoiding refresh-rate drops in desktop apps).
+3. In Minecraft **Video Settings**, turn **Fullscreen** ON and **Exclusive Fullscreen** OFF.
+
+With this setup, OpenGL presents through a modern DXGI Flip Model swapchain, combining exact-resolution borderless fullscreen, active G-Sync, low latency, instant Alt-Tab, and working Windows 11 CJK IME candidate windows.
+
+### Compatibility Notes
+
+- **Legacy OpenGL without DXGI Swapchain layering** (including some AMD or Intel OpenGL setups): removing the `+1` pixel padding may reintroduce the legacy OpenGL IME occlusion or brief Alt-Tab flicker that Mojang worked around. If encountered, switch to the Vulkan backend, try `"mode": "EXACT_WINDOW"`, or set `"enabled": false` to restore vanilla behavior.
+- **Popular rendering mods**: verified zero Mixin conflicts with Sodium 0.9.4, Iris 1.12.3, and Reese's Sodium Options on Minecraft 26.3.
+- **Restart required**: changes to `config/borderlessvrr.json` take effect after restarting Minecraft.
+
+## Configuration
+
+Generated automatically at `config/borderlessvrr.json` on first launch with zero config-library dependencies. Invalid or unreadable JSON files fall back safely to in-memory defaults without overwriting your file on disk.
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Master toggle. Set to `false` to fully restore vanilla MC 26.3 behavior |
+| `mode` | `"SDL_BORDERLESS"` | `"SDL_BORDERLESS"` (default): native SDL3 exact-resolution borderless desktop fullscreen; `"EXACT_WINDOW"` (fallback): vanilla borderless window with `+1` width padding and framebuffer deduction stripped |
+
+<details>
+<summary>Default <code>config/borderlessvrr.json</code> reference</summary>
 
 ```json
 {
@@ -38,14 +79,17 @@
 }
 ```
 
-| 配置项 | 默认值 | 说明 |
-| --- | --- | --- |
-| `enabled` | `true` | 总开关，设为 `false` 可完全恢复 MC 26.3 原版行为 |
-| `mode` | `"SDL_BORDERLESS"` | `"SDL_BORDERLESS"`（默认）：走原版原生 SDL3 精确无边框桌面全屏；`"EXACT_WINDOW"`（备选）：保留原版无边框窗口路径，仅剥离 `+1` 像素宽度填充与帧缓冲扣减 |
+</details>
 
-## 本地构建与测试
+## Project Structure & Building from Source
 
-需安装 Java 25（例如 Azul Zulu 25）：
+BorderlessVRR keeps shared Mixin and config logic cleanly separated from loader entrypoints:
+
+- `common/` — Shared `WindowMixin`, `BorderlessVrrConfig`, `BorderlessVrrConstants`, Mixin descriptor, and JUnit 5 unit tests (including JDK 25 `java.lang.classfile` bytecode contract checks against MC 26.3 `Window.class`).
+- `neoforge/` — NeoForge 26.3 client-only entrypoint (`@Mod(dist = Dist.CLIENT)`) and `neoforge.mods.toml`.
+- `fabric/` — Fabric 26.3 client-only `PreLaunchEntrypoint` and `fabric.mod.json`.
+
+Requires Java 25 (such as Azul Zulu 25):
 
 ```powershell
 # Windows (PowerShell)
@@ -58,11 +102,19 @@ $env:JAVA_HOME = '<path-to-jdk-25>'
 JAVA_HOME='<path-to-jdk-25>' ./gradlew :common:test :neoforge:build :fabric:build --no-daemon
 ```
 
-构建产物位于：
+Built artifacts are placed in:
 
-- NeoForge：`neoforge/build/libs/borderlessvrr-<mc_version>-<mod_version>-neoforge.jar`
-- Fabric：`fabric/build/libs/borderlessvrr-<mc_version>-<mod_version>-fabric.jar`
+- NeoForge: `neoforge/build/libs/borderlessvrr-<mc_version>-<mod_version>-neoforge.jar`
+- Fabric: `fabric/build/libs/borderlessvrr-<mc_version>-<mod_version>-fabric.jar`
 
-## 开源许可
+## Official Downloads & Authenticity
 
-本项目采用 [GNU Lesser General Public License v3.0 or later](LICENSE) 开源许可协议。
+Official builds are published **only** on [GitHub Releases](https://github.com/Speechlessmanbilibili/BorderlessVRR/releases), accompanied by `SHA256SUMS.txt` and GitHub Build Provenance Attestations (starting from `v1.0.1`). You can verify any downloaded JAR with:
+
+```bash
+gh attestation verify borderlessvrr-<mc>-<ver>-<loader>.jar --repo Speechlessmanbilibili/BorderlessVRR
+```
+
+## License
+
+This project is licensed under the [GNU Lesser General Public License v3.0 or later](LICENSE).
