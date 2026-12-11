@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 public final class BorderlessVrrConstants {
     public static final String MOD_ID = "borderlessvrr";
     public static final String MOD_NAME = "BorderlessVRR";
-    public static final String MOD_VERSION = "1.0.0";
+    public static final String MOD_VERSION = "1.0.1";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_NAME);
 
     private BorderlessVrrConstants() {

@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * BorderlessVRR 运行时配置（config/borderlessvrr.json）：
@@ -22,16 +23,25 @@ public final class BorderlessVrrConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Object LOCK = new Object();
+    private static final AtomicBoolean WARNED_UNLOADED = new AtomicBoolean(false);
 
     private static volatile BorderlessVrrConfig current = new BorderlessVrrConfig();
     private static volatile boolean loaded = false;
     private static volatile Path loadedConfigDir = null;
 
     /** 总开关：设为 false 时完全还原 MC 26.3 原版 Windows 无边框行为。 */
-    public boolean enabled = true;
+    boolean enabled = true;
 
     /** 无边框精确分辨率模式：可选 SDL_BORDERLESS（默认推荐）或 EXACT_WINDOW。 */
-    public String mode = MODE_SDL_BORDERLESS;
+    String mode = MODE_SDL_BORDERLESS;
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public String getMode() {
+        return mode;
+    }
 
     public boolean isSdlBorderlessActive() {
         return enabled && MODE_SDL_BORDERLESS.equals(mode);
@@ -41,56 +51,95 @@ public final class BorderlessVrrConfig {
         return enabled && MODE_EXACT_WINDOW.equals(mode);
     }
 
+    /**
+     * 获取当前生效的只读配置快照。
+     * 若在非常规启动路径下早于加载器钩子被调用，则仅返回内存默认值而不盲目污染进程工作目录。
+     */
     public static BorderlessVrrConfig get() {
-        if (!loaded) {
-            loadOrCreate(Path.of("config"));
+        if (!loaded && WARNED_UNLOADED.compareAndSet(false, true)) {
+            BorderlessVrrConstants.LOGGER.warn("配置尚未从游戏配置目录初始化，当前暂用内存默认配置（{}）。", MODE_SDL_BORDERLESS);
         }
         return current;
     }
 
     /**
      * 从指定配置目录读取或生成 borderlessvrr.json。
-     * 若入口钩子晚于 Window 初始化且配置目录一致，则直接复用已加载实例；若目录更精确则重新读取。
+     * 读取或解析失败时绝不覆写用户原文件，仅在文件尚不存在或有效配置经规范化修正时落盘。
      */
     public static BorderlessVrrConfig loadOrCreate(Path configDir) {
-        Path normalized = (configDir != null ? configDir : Path.of("config")).toAbsolutePath().normalize();
+        if (configDir == null) {
+            BorderlessVrrConstants.LOGGER.warn("配置目录为空，回退使用内存默认配置。");
+            return current;
+        }
+        Path normalized = configDir.toAbsolutePath().normalize();
         synchronized (LOCK) {
             if (loaded && normalized.equals(loadedConfigDir)) {
                 return current;
             }
             Path configFile = normalized.resolve(BorderlessVrrConstants.MOD_ID + ".json");
+            boolean fileExists = Files.isRegularFile(configFile);
+            boolean readFailed = false;
+            boolean missingFields = false;
             BorderlessVrrConfig cfg = null;
-            if (Files.isRegularFile(configFile)) {
+
+            if (fileExists) {
                 try {
                     String json = Files.readString(configFile, StandardCharsets.UTF_8);
                     cfg = GSON.fromJson(json, BorderlessVrrConfig.class);
+                    if (cfg == null) {
+                        readFailed = true;
+                        BorderlessVrrConstants.LOGGER.warn("配置文件 {} 内容为空，已暂用内存默认配置（未覆写原文件）。", configFile);
+                    } else {
+                        missingFields = !json.contains("\"enabled\"") || !json.contains("\"mode\"");
+                    }
                 } catch (IOException | JsonParseException e) {
-                    BorderlessVrrConstants.LOGGER.warn("读取 {} 失败，已回退默认配置：{}", configFile, e.getMessage());
+                    readFailed = true;
+                    BorderlessVrrConstants.LOGGER.warn("读取 {} 失败，已暂用内存默认配置（未覆写原文件）：{}", configFile, e.getMessage());
                 }
             }
+
             if (cfg == null) {
                 cfg = new BorderlessVrrConfig();
             }
-            cfg.sanitize();
+            boolean changedBySanitize = cfg.sanitize();
             current = cfg;
             loadedConfigDir = normalized;
             loaded = true;
-            saveQuietly(configFile, cfg);
+
+            if (!fileExists || (!readFailed && (changedBySanitize || missingFields))) {
+                saveQuietly(configFile, cfg);
+            }
             return cfg;
         }
     }
 
-    public void sanitize() {
-        if (mode == null) {
+    /**
+     * 规范化配置字段值。若发生修正则返回 true；遇到未知的非空 mode 值时会输出警告日志。
+     */
+    boolean sanitize() {
+        String original = mode;
+        if (original == null || original.trim().isEmpty()) {
             mode = MODE_SDL_BORDERLESS;
-            return;
+            return !MODE_SDL_BORDERLESS.equals(original);
         }
-        String norm = mode.trim().toUpperCase(Locale.ROOT);
+        String norm = original.trim().toUpperCase(Locale.ROOT);
         if (MODE_EXACT_WINDOW.equals(norm)) {
             mode = MODE_EXACT_WINDOW;
-        } else {
-            mode = MODE_SDL_BORDERLESS;
+            return !MODE_EXACT_WINDOW.equals(original);
         }
+        if (MODE_SDL_BORDERLESS.equals(norm)) {
+            mode = MODE_SDL_BORDERLESS;
+            return !MODE_SDL_BORDERLESS.equals(original);
+        }
+        BorderlessVrrConstants.LOGGER.warn(
+                "未知配置模式 '{}'，已回退为默认模式 {}（可选值：{} 或 {}）。",
+                original,
+                MODE_SDL_BORDERLESS,
+                MODE_SDL_BORDERLESS,
+                MODE_EXACT_WINDOW
+        );
+        mode = MODE_SDL_BORDERLESS;
+        return true;
     }
 
     static void resetForTests() {
@@ -98,6 +147,7 @@ public final class BorderlessVrrConfig {
             current = new BorderlessVrrConfig();
             loaded = false;
             loadedConfigDir = null;
+            WARNED_UNLOADED.set(false);
         }
     }
 

@@ -25,12 +25,11 @@ sourceSets {
 
 processResources {
     def props = [
-            mod_id           : rootProject.mod_id,
-            mod_name         : rootProject.mod_name,
-            mod_version      : rootProject.mod_version,
-            mod_author       : rootProject.mod_author,
-            mod_license      : rootProject.mod_license,
-            minecraft_version: rootProject.minecraft_version
+            mod_id     : rootProject.mod_id,
+            mod_name   : rootProject.mod_name,
+            mod_version: rootProject.mod_version,
+            mod_author : rootProject.mod_author,
+            mod_license: rootProject.mod_license
     ]
     inputs.properties props
     filesMatching(['META-INF/neoforge.mods.toml', '*.mixins.json']) {

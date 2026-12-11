@@ -9,8 +9,6 @@ neoForge {
 
 dependencies {
     compileOnly "org.spongepowered:mixin:${rootProject.mixin_version}"
-    compileOnly "io.github.llamalad7:mixinextras-common:${rootProject.mixinextras_version}"
-    compileOnly "org.ow2.asm:asm:9.7"
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

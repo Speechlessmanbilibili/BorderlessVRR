@@ -24,12 +24,12 @@ public abstract class WindowMixin {
     private static final AtomicBoolean BORDERLESSVRR$LOGGED = new AtomicBoolean(false);
 
     /**
-     * SDL_BORDERLESS 模式：仅在 Windows 上旁路原版 +1 像素窗口绕路，
-     * 交由原版 Window 已实现的 SDL3 桌面无边框全屏（SDL_SetWindowFullscreenMode(null) + SDL_SetWindowFullscreen(true)）执行。
+     * SDL_BORDERLESS 模式：仅当原版判定将走 Windows +1 像素绕路（即非独占全屏）时介入，
+     * 改由原版 Window 已实现的 SDL3 桌面无边框全屏（SDL_SetWindowFullscreenMode(null) + SDL_SetWindowFullscreen(true)）执行。
      */
-    @Inject(method = "useBorderlessFullscreenWindow", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "useBorderlessFullscreenWindow()Z", at = @At("RETURN"), cancellable = true)
     private void borderlessvrr$preferNativeSdlBorderless(CallbackInfoReturnable<Boolean> cir) {
-        if (Util.getPlatform() != Util.OS.WINDOWS) {
+        if (!cir.getReturnValueZ() || Util.getPlatform() != Util.OS.WINDOWS) {
             return;
         }
         if (BorderlessVrrConfig.get().isSdlBorderlessActive()) {
@@ -47,7 +47,7 @@ public abstract class WindowMixin {
      * EXACT_WINDOW 备选模式：保留原版无边框窗口设置，仅剥离传入 setWindowSizeAndPosition 的 +1 像素宽度填充。
      */
     @ModifyArg(
-            method = "applyBorderlessFullscreenWindow",
+            method = "applyBorderlessFullscreenWindow()Z",
             at = @At(
                     value = "INVOKE",
                     target = "Lcom/mojang/blaze3d/platform/Window;setWindowSizeAndPosition(IIII)Z"
@@ -71,11 +71,11 @@ public abstract class WindowMixin {
     }
 
     /**
-     * EXACT_WINDOW 备选模式：同步将帧缓冲宽度扣减量归零，避免真实帧缓冲被少算 1 像素。
+     * EXACT_WINDOW 备选模式：当原版返回非零宽度填充时同步归零，避免真实帧缓冲被少算 1 像素。
      */
-    @Inject(method = "framebufferWidthPadding", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "framebufferWidthPadding()I", at = @At("RETURN"), cancellable = true)
     private void borderlessvrr$zeroFramebufferWidthPadding(CallbackInfoReturnable<Integer> cir) {
-        if (Util.getPlatform() != Util.OS.WINDOWS) {
+        if (cir.getReturnValueI() == 0 || Util.getPlatform() != Util.OS.WINDOWS) {
             return;
         }
         if (BorderlessVrrConfig.get().isExactWindowActive()) {

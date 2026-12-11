@@ -7,6 +7,11 @@
   "authors": [
     "${mod_author}"
   ],
+  "contact": {
+    "homepage": "https://github.com/Speechlessmanbilibili/BorderlessVRR",
+    "sources": "https://github.com/Speechlessmanbilibili/BorderlessVRR",
+    "issues": "https://github.com/Speechlessmanbilibili/BorderlessVRR/issues"
+  },
   "license": "${mod_license}",
   "environment": "client",
   "entrypoints": {
