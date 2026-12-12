@@ -41,4 +41,15 @@ tasks.named('jar', Jar).configure {
     from(rootProject.file('LICENSE')) {
         into 'META-INF'
     }
+    from(rootProject.file('COPYING.GPL')) {
+        into 'META-INF'
+    }
+    manifest {
+        attributes(
+                'Implementation-Title': rootProject.mod_name,
+                'Implementation-Version': rootProject.mod_version,
+                'Implementation-Vendor': rootProject.mod_author,
+                'License': rootProject.mod_license
+        )
+    }
 }

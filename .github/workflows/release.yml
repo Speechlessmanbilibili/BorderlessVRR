@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Target release tag (e.g. v1.0.1)'
+        description: 'Target release tag (e.g. v1.0.2)'
         required: true
         type: string
 
@@ -93,7 +93,7 @@ jobs:
             local meta="$2"
             local listing
             listing=$(jar tf "$jar")
-            for required in "META-INF/LICENSE" "borderlessvrr.mixins.json" "io/github/speechlessmanbilibili/borderlessvrr/mixin/WindowMixin.class" "$meta"; do
+            for required in "META-INF/LICENSE" "META-INF/COPYING.GPL" "borderlessvrr.mixins.json" "io/github/speechlessmanbilibili/borderlessvrr/mixin/WindowMixin.class" "$meta"; do
               if ! printf '%s\n' "$listing" | grep -Fx "$required" >/dev/null; then
                 echo "Missing ${required} in ${jar}" >&2
                 exit 1

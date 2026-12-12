@@ -123,6 +123,12 @@ Official builds are published **only** on [GitHub Releases](https://github.com/S
 gh attestation verify borderlessvrr-<mc>-<ver>-<loader>.jar --repo Speechlessmanbilibili/BorderlessVRR
 ```
 
+See [SECURITY.md](SECURITY.md) for checksum verification instructions and authenticity guidance.
+
 ## License
 
-This project is licensed under the [GNU Lesser General Public License v3.0 or later](LICENSE).
+This project is licensed under the [GNU Lesser General Public License v3.0 or later](LICENSE) (`LGPL-3.0-or-later`), incorporating the [GNU General Public License v3.0](COPYING.GPL). Per-file licensing metadata is listed in [REUSE.toml](REUSE.toml) and `LICENSES/`.
+
+---
+
+*Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.*

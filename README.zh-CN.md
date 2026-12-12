@@ -123,6 +123,12 @@ BorderlessVRR 的官方预构建产物**仅**发布于本仓库 [GitHub Releases
 gh attestation verify borderlessvrr-<mc>-<ver>-<loader>.jar --repo Speechlessmanbilibili/BorderlessVRR
 ```
 
+更多校验步骤与防伪指引见 [SECURITY.md](SECURITY.md)。
+
 ## 开源许可
 
-本项目采用 [GNU Lesser General Public License v3.0 or later](LICENSE) 开源许可协议。
+本项目采用 [GNU Lesser General Public License v3.0 or later](LICENSE)（`LGPL-3.0-or-later`）开源，该协议并入 [GNU General Public License v3.0](COPYING.GPL)。各文件具体许可信息详见 [REUSE.toml](REUSE.toml) 与 `LICENSES/`。
+
+---
+
+*非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准或与其相关联。*

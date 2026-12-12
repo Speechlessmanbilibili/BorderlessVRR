@@ -17,6 +17,16 @@ permissions:
   contents: read
 
 jobs:
+  reuse-compliance:
+    name: REUSE 3.3 License Compliance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run REUSE compliance lint
+        uses: fsfe/reuse-action@v6
+
   build-and-test:
     name: Test & Build (MC 26.3)
     runs-on: ubuntu-latest
@@ -59,7 +69,7 @@ jobs:
             local meta="$2"
             local listing
             listing=$(jar tf "$jar")
-            for required in "META-INF/LICENSE" "borderlessvrr.mixins.json" "io/github/speechlessmanbilibili/borderlessvrr/mixin/WindowMixin.class" "$meta"; do
+            for required in "META-INF/LICENSE" "META-INF/COPYING.GPL" "borderlessvrr.mixins.json" "io/github/speechlessmanbilibili/borderlessvrr/mixin/WindowMixin.class" "$meta"; do
               if ! printf '%s\n' "$listing" | grep -Fx "$required" >/dev/null; then
                 echo "Missing ${required} in ${jar}" >&2
                 exit 1
